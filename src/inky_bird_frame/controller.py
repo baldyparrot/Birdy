@@ -51,7 +51,7 @@ from .errors import (
     QualityReviewError,
     SpeciesStateError,
 )
-from .geo import ZipLocation, lookup_us_zip
+from .geo import ZipLocation, lookup_postal_code
 from .http import write_json_atomic
 from .images import prepare_generated_plate
 from .models import ReferencePhoto, SpeciesProfileData
@@ -161,7 +161,7 @@ def discover_species(
         location_provider_names.append("ebird")
     if location_provider_names:
         try:
-            location = lookup_us_zip(config.discovery.zip_code)
+            location = lookup_postal_code(config.discovery.zip_code)
         except DataSourceError as exc:
             providers.extend(
                 ProviderStatus(name, "error", 0, error=f"ZIP lookup failed: {exc}")

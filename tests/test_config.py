@@ -288,6 +288,15 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(ConfigurationError):
                 load_config(path)
 
+    def test_accepts_and_normalizes_canadian_postal_code(self) -> None:
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "config.toml"
+            path.write_text(CONFIG.replace('zip_code = "12345"', 'zip_code = "m6e1g7"'))
+
+            config = load_config(path)
+
+        self.assertEqual(config.discovery.zip_code, "M6E 1G7")
+
     def test_resolves_bare_codex_name_from_path(self) -> None:
         with TemporaryDirectory() as temporary:
             path = Path(temporary) / "config.toml"

@@ -54,7 +54,7 @@ You need:
 - a GitHub connection to clone this public repository;
 - a ChatGPT plan that includes Codex, or an OpenAI API key with separate API
   billing;
-- a five-digit US ZIP code for discovery; and
+- a five-digit US ZIP code or a Canadian postal code for discovery; and
 - administrative access on both computers.
 
 The controller requires Python 3.11 or newer, `git`, `rsync`, `uv`, and Codex

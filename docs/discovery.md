@@ -7,6 +7,13 @@ Merlin Bird ID is Cornell's identification app. Its nearby lists are powered by
 eBird, so this project uses the documented eBird API rather than trying to
 automate Merlin.
 
+`discovery.zip_code` accepts a five-digit US ZIP code or a Canadian postal
+code (e.g. `M6E 1G7`; case and the internal space are optional). Location
+lookup uses [Zippopotam.us](https://www.zippopotam.us), which resolves
+Canadian codes by their three-character Forward Sortation Area rather than
+the full six-character code, so `M6E 1G7` and `M6E 9Z9` resolve to the same
+coordinates.
+
 ## Choose providers
 
 | Source | Credentials | Windows | Best use |

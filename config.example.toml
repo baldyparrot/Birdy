@@ -4,6 +4,7 @@
 # Legacy singular source values remain accepted for compatibility. See docs/discovery.md.
 sources = ["inaturalist"]
 # This location is used only to discover species. It is never rendered on a plate.
+# Accepts a five digit US ZIP code or a Canadian postal code (e.g. "M6E 1G7").
 zip_code = "12345"
 # Eight kilometers is approximately five miles: local enough to feel relevant while
 # usually covering enough observations for variety. Increase it in sparsely observed areas.

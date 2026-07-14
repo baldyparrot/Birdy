@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from .birds import ObservationWindow, parse_observation_window
 from .errors import ConfigurationError
+from .geo import normalize_postal_code
 
 
 class RotationMode(StrEnum):
@@ -401,9 +402,10 @@ def load_config(path: Path, *, load_secrets: bool = True) -> AppConfig:
     notifications = _optional_section(raw, "notifications")
     base_dir = path.parent.resolve()
 
-    zip_code = _string(discovery, "zip_code")
-    if not zip_code.isdigit() or len(zip_code) != 5:
-        raise ConfigurationError("zip_code must be a five digit US ZIP code")
+    try:
+        _, zip_code = normalize_postal_code(_string(discovery, "zip_code"))
+    except ValueError as exc:
+        raise ConfigurationError(str(exc)) from exc
 
     window_value = _string(discovery, "window")
     try:
