@@ -82,6 +82,13 @@ The reference build uses two computers with distinct jobs. A Raspberry Pi Zero
 or an existing macOS/Linux computer runs discovery, Codex generation and
 review, catalog publication, and the HTTP service.
 
+> **This fork also supports a Good Display GDEH133E01 panel** (their "EPD and
+> HAT Board", ~$157 CAD vs. ~$357 CAD for the Pimoroni panel below) as a
+> drop-in substitute for the display node's hardware. Nothing on the
+> controller side changes. See [`docs/good-display.md`](docs/good-display.md)
+> for the driver, pinout, and the hardware risks that still need validating
+> against a physical unit.
+
 ### Framed display
 
 This is everything required to build the part that hangs on the wall.

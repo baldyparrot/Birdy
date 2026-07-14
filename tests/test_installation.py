@@ -8,13 +8,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from inky_bird_frame.config import load_config
+from inky_bird_frame.config import DisplayDriver, load_config
 from inky_bird_frame.errors import InstallationError
 from inky_bird_frame.installation import (
     CheckStatus,
     CommandResult,
     DiagnosticCheck,
     InstallationRole,
+    _display_boot_config_check,
+    _good_display_hardware_check,
     _health_url,
     controller_systemd_units,
     display_systemd_units,
@@ -516,6 +518,89 @@ display_startup_delay_seconds = 30
                 setup(InstallationRole.CONTROLLER, config, apply=True)
 
         self.assertEqual(os.environ, before)
+
+    def test_display_systemd_unit_exports_configured_driver(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            codex = root / "codex"
+            codex.touch(mode=0o700)
+            path = write_config(root, codex)
+            path.write_text(path.read_text() + '\ndriver = "good_display"\n')
+            config = load_config(path)
+            units = display_systemd_units(
+                config,
+                executable=Path("/home/frame/.venv/bin/inky-bird-frame"),
+                app_dir=Path("/home/frame/Inky Bird Frame"),
+                config_path=Path("/home/frame/config.toml"),
+                user="frame",
+            )
+
+        self.assertIn(
+            'Environment="INKY_BIRD_DISPLAY_DRIVER=good_display"',
+            units["inky-bird-frame-display.service"],
+        )
+
+    def test_display_systemd_unit_defaults_to_inky_driver(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            codex = root / "codex"
+            codex.touch(mode=0o700)
+            config = load_config(write_config(root, codex))
+            units = display_systemd_units(
+                config,
+                executable=Path("/home/frame/.venv/bin/inky-bird-frame"),
+                app_dir=Path("/home/frame/Inky Bird Frame"),
+                config_path=Path("/home/frame/config.toml"),
+                user="frame",
+            )
+
+        self.assertIn(
+            'Environment="INKY_BIRD_DISPLAY_DRIVER=inky"',
+            units["inky-bird-frame-display.service"],
+        )
+
+
+class DisplayBootConfigCheckTests(unittest.TestCase):
+    def test_inky_driver_requires_disabling_the_second_chip_select(self) -> None:
+        with TemporaryDirectory() as temporary:
+            boot_config = Path(temporary) / "config.txt"
+            boot_config.write_text("dtparam=spi=on\n")
+            with patch(
+                "inky_bird_frame.installation.Path",
+                side_effect=lambda value: (
+                    boot_config if value == "/boot/firmware/config.txt" else Path(value)
+                ),
+            ):
+                check = _display_boot_config_check(DisplayDriver.INKY)
+
+        self.assertEqual(check.status, CheckStatus.WARN)
+        assert check.detail is not None
+        self.assertIn("dtoverlay=spi0-0cs", check.detail)
+
+    def test_good_display_driver_does_not_require_disabling_the_second_chip_select(self) -> None:
+        with TemporaryDirectory() as temporary:
+            boot_config = Path(temporary) / "config.txt"
+            boot_config.write_text("dtparam=spi=on\n")
+            with patch(
+                "inky_bird_frame.installation.Path",
+                side_effect=lambda value: (
+                    boot_config if value == "/boot/firmware/config.txt" else Path(value)
+                ),
+            ):
+                check = _display_boot_config_check(DisplayDriver.GOOD_DISPLAY)
+
+        self.assertEqual(check.status, CheckStatus.PASS)
+
+
+class GoodDisplayHardwareCheckTests(unittest.TestCase):
+    def test_fails_cleanly_when_spidev_is_unavailable(self) -> None:
+        # spidev is Raspberry Pi-only and is not installed in this (or any
+        # non-Pi) test environment, so this exercises the real
+        # ModuleNotFoundError path rather than a mocked one.
+        check = _good_display_hardware_check()
+
+        self.assertEqual(check.status, CheckStatus.FAIL)
+        self.assertEqual(check.check_id, "good_display_hardware")
 
 
 if __name__ == "__main__":

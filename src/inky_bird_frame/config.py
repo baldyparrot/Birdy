@@ -22,6 +22,19 @@ class RotationMode(StrEnum):
     WEIGHTED = "weighted"
 
 
+class DisplayDriver(StrEnum):
+    INKY = "inky"
+    GOOD_DISPLAY = "good_display"
+
+
+def parse_display_driver(value: str) -> DisplayDriver:
+    try:
+        return DisplayDriver(value)
+    except ValueError as exc:
+        allowed = ", ".join(item.value for item in DisplayDriver)
+        raise ValueError(f"display driver must be one of: {allowed}") from exc
+
+
 class DiscoveryProvider(StrEnum):
     INATURALIST = "inaturalist"
     EBIRD = "ebird"
@@ -151,6 +164,7 @@ class DisplayNodeConfig:
     state_dir: Path
     rotation_mode: RotationMode = RotationMode.SEQUENTIAL
     prioritize_latest_detection: bool = True
+    driver: DisplayDriver = DisplayDriver.INKY
 
 
 @dataclass(frozen=True)
@@ -457,6 +471,12 @@ def load_config(path: Path, *, load_secrets: bool = True) -> AppConfig:
     except ValueError as exc:
         raise ConfigurationError(str(exc)) from exc
 
+    driver_value = _optional_string(display_node, "driver", default=DisplayDriver.INKY.value)
+    try:
+        driver = parse_display_driver(driver_value)
+    except ValueError as exc:
+        raise ConfigurationError(str(exc)) from exc
+
     public_catalog_enabled = _optional_boolean(public_catalog, "enabled", default=False)
     checkout_dir = (
         _path(_string(public_catalog, "checkout_dir"), base_dir)
@@ -546,6 +566,7 @@ def load_config(path: Path, *, load_secrets: bool = True) -> AppConfig:
             prioritize_latest_detection=_optional_boolean(
                 display_node, "prioritize_latest_detection", default=True
             ),
+            driver=driver,
         ),
         public_catalog=PublicCatalogConfig(
             enabled=public_catalog_enabled,
