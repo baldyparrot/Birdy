@@ -10,7 +10,6 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 app_dir=${INKY_BIRD_APP_DIR:-"${HOME}/Services/inky-bird-frame"}
 support_dir=${INKY_BIRD_SUPPORT_DIR:-"${HOME}/.config/inky-bird-frame"}
 config_path=${INKY_BIRD_CONFIG_PATH:-"${support_dir}/config.toml"}
-venv=${INKY_BIRD_DISPLAY_VENV:-"${HOME}/.virtualenvs/pimoroni"}
 run_initial_display=${INKY_BIRD_RUN_INITIAL_DISPLAY:-false}
 noninteractive_sudo=${INKY_BIRD_NONINTERACTIVE_SUDO:-false}
 
@@ -18,8 +17,43 @@ if [ ! -f "${config_path}" ]; then
   echo "Display-node configuration is missing: ${config_path}" >&2
   exit 1
 fi
+
+# Read display_node.driver directly rather than importing the package,
+# since the target venv may not have it installed yet. Falls back to the
+# "inky" default from config.py if the key is absent, matching how an
+# unset driver is treated at runtime.
+driver=$(awk '
+  /^\[display_node\]/ { in_section=1; next }
+  /^\[/ { in_section=0 }
+  in_section && /^driver[[:space:]]*=/ {
+    sub(/^driver[[:space:]]*=[[:space:]]*"/, "");
+    sub(/".*$/, "");
+    print;
+    exit
+  }
+' "${config_path}")
+driver=${driver:-inky}
+case "${driver}" in
+  inky|good_display) ;;
+  *)
+    echo "Unsupported display_node.driver in ${config_path}: ${driver}" >&2
+    exit 1
+    ;;
+esac
+
+default_venv="${HOME}/.virtualenvs/pimoroni"
+if [ "${driver}" = "good_display" ]; then
+  default_venv="${HOME}/.virtualenvs/good-display"
+fi
+venv=${INKY_BIRD_DISPLAY_VENV:-"${default_venv}"}
+
 if [ ! -x "${venv}/bin/python" ]; then
-  echo "Pimoroni Python environment is missing: ${venv}" >&2
+  echo "Python environment for the '${driver}' driver is missing: ${venv}" >&2
+  if [ "${driver}" = "inky" ]; then
+    echo "Follow the Pimoroni Inky installer in docs/installation.md." >&2
+  else
+    echo "Create it first, e.g.: python3 -m venv ${venv}" >&2
+  fi
   exit 1
 fi
 sudo_command=(sudo)
@@ -49,7 +83,7 @@ if [ "${root}" != "${app_dir}" ]; then
     install -m 0644 "${root}/${file}" "${app_dir}/${file}"
   done
 fi
-"${venv}/bin/python" -m pip install --disable-pip-version-check -e "${app_dir}[inky]"
+"${venv}/bin/python" -m pip install --disable-pip-version-check -e "${app_dir}[${driver}]"
 
 unit_dir=$(mktemp -d)
 trap 'rm -rf "${unit_dir}"' EXIT

@@ -14,6 +14,12 @@ The display initiates every application connection. The controller's configured
 port (8793 in the supplied example configuration) must remain on a trusted
 network and must not be forwarded from the public internet.
 
+This guide documents the Pimoroni Inky Impression 13.3" (PIM774) panel. If
+you're building with a Good Display GDEH133E01 panel instead, follow this
+guide for everything except the display-node hardware sections ("Attach
+PIM774" and "Install the Pimoroni environment"), and use
+[`good-display.md`](good-display.md) in their place.
+
 ## Choose the two computers
 
 The controller and display node have different jobs. A capable Linux Raspberry
@@ -48,7 +54,7 @@ You need:
 - a GitHub connection to clone this public repository;
 - a ChatGPT plan that includes Codex, or an OpenAI API key with separate API
   billing;
-- a five-digit US ZIP code for discovery; and
+- a five-digit US ZIP code or a Canadian postal code for discovery; and
 - administrative access on both computers.
 
 The controller requires Python 3.11 or newer, `git`, `rsync`, `uv`, and Codex

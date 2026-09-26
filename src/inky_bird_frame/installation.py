@@ -14,7 +14,7 @@ from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-from .config import AppConfig, DiscoveryProvider, load_config
+from .config import AppConfig, DiscoveryProvider, DisplayDriver, load_config
 from .errors import ConfigurationError, InkyBirdFrameError, InstallationError
 from .http import get_json
 
@@ -238,6 +238,7 @@ Type=oneshot
 User={user}
 WorkingDirectory={_systemd_literal(str(app_dir))}
 Environment=PYTHONUNBUFFERED=1
+Environment={_systemd_quote(f"INKY_BIRD_DISPLAY_DRIVER={config.display_node.driver.value}")}
 {SYSTEMD_SERVICE_HARDENING}ExecStart={exec_start}
 TimeoutStartSec=15min
 """
@@ -489,7 +490,9 @@ def _systemd_controller_checks(config: AppConfig) -> Iterable[DiagnosticCheck]:
         )
 
 
-def _display_hardware_check() -> DiagnosticCheck:
+def _display_hardware_check(driver: DisplayDriver) -> DiagnosticCheck:
+    if driver is DisplayDriver.GOOD_DISPLAY:
+        return _good_display_hardware_check()
     code = (
         "from inky.auto import auto; display = auto(); print(f'{display.width}x{display.height}')"
     )
@@ -511,14 +514,37 @@ def _display_hardware_check() -> DiagnosticCheck:
     )
 
 
-def _display_boot_config_check() -> DiagnosticCheck:
+def _good_display_hardware_check() -> DiagnosticCheck:
+    code = "import spidev, gpiozero; spidev.SpiDev().open(0, 0); print('ok')"
+    result = _run([sys.executable, "-c", code], timeout_seconds=30)
+    if result.returncode != 0:
+        return _fail(
+            "good_display_hardware",
+            "Good Display spidev/gpiozero probe failed",
+            detail=result.stderr or result.stdout,
+            remediation=(
+                "Check the 40-pin connection and that /dev/spidev0.0 and /dev/spidev0.1 exist; "
+                "install the 'good_display' extra."
+            ),
+        )
+    return _pass(
+        "good_display_hardware",
+        "spidev0.0 opened successfully",
+        detail=(
+            "This only confirms the SPI0 device node is usable, not that the panel responds; "
+            "run `inky-bird-frame display-image` to prove the panel itself."
+        ),
+    )
+
+
+def _display_boot_config_check(driver: DisplayDriver) -> DiagnosticCheck:
     paths = (Path("/boot/firmware/config.txt"), Path("/boot/config.txt"))
     path = next((candidate for candidate in paths if candidate.is_file()), None)
     if path is None:
         return _warn(
             "boot_config",
             "Raspberry Pi boot configuration was not found",
-            remediation="Use Raspberry Pi OS Bookworm or later and follow Pimoroni's Inky setup.",
+            remediation="Use Raspberry Pi OS Bookworm or later and follow the panel's setup guide.",
         )
     try:
         content = path.read_text(errors="replace")
@@ -534,16 +560,28 @@ def _display_boot_config_check() -> DiagnosticCheck:
         for line in content.splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     }
-    missing = [
-        setting for setting in ("dtparam=spi=on", "dtoverlay=spi0-0cs") if setting not in lines
-    ]
+    # Good Display's HAT uses both hardware chip-selects (CE0 and CE1), so
+    # unlike the single-CS Pimoroni Inky Impression it must not disable the
+    # second one; only plain dtparam=spi=on is required there.
+    required = (
+        ("dtparam=spi=on", "dtoverlay=spi0-0cs")
+        if driver is DisplayDriver.INKY
+        else ("dtparam=spi=on",)
+    )
+    missing = [setting for setting in required if setting not in lines]
     if not missing:
-        return _pass("boot_config", f"SPI and Inky chip-select settings are present in {path}")
+        return _pass("boot_config", f"Required SPI boot settings are present in {path}")
+    remediation = (
+        "Run the Pimoroni Inky installer or apply its documented manual settings."
+        if driver is DisplayDriver.INKY
+        else "Add 'dtparam=spi=on' to the boot config and reboot; do not add "
+        "dtoverlay=spi0-0cs, which disables the CE1 line this HAT needs."
+    )
     return _warn(
         "boot_config",
-        "Recommended Pimoroni boot settings are not both visible",
+        "Recommended boot settings are not all visible",
         detail=f"Missing from {path}: {', '.join(missing)}",
-        remediation="Run the Pimoroni Inky installer or apply its documented manual settings.",
+        remediation=remediation,
     )
 
 
@@ -582,8 +620,8 @@ def doctor(role: InstallationRole, config_path: Path) -> DoctorReport:
         checks.append(_controller_health_check(config, role))
     else:
         checks.append(_writable_directory("display_state", config.display_node.state_dir))
-        checks.append(_display_boot_config_check())
-        checks.append(_display_hardware_check())
+        checks.append(_display_boot_config_check(config.display_node.driver))
+        checks.append(_display_hardware_check(config.display_node.driver))
         if platform.system() == "Linux" and shutil.which("systemctl") is not None:
             checks.append(_systemd_unit_check("inky-bird-frame-display.timer"))
             checks.append(

@@ -178,7 +178,7 @@ class ControllerTests(unittest.TestCase):
             config_path.write_text(CONFIG)
             config = load_config(config_path)
             with (
-                patch("inky_bird_frame.controller.lookup_us_zip", return_value=location),
+                patch("inky_bird_frame.controller.lookup_postal_code", return_value=location),
                 patch(
                     "inky_bird_frame.controller.fetch_inaturalist_birds",
                     return_value=[approved, queued],
@@ -1171,7 +1171,7 @@ class DiscoveryProviderTests(unittest.TestCase):
             )
             config = load_config(config_path)
             with (
-                patch("inky_bird_frame.controller.lookup_us_zip") as lookup,
+                patch("inky_bird_frame.controller.lookup_postal_code") as lookup,
                 patch(
                     "inky_bird_frame.controller.fetch_birdweather_species",
                     return_value=[detection],
@@ -1211,7 +1211,7 @@ class DiscoveryProviderTests(unittest.TestCase):
             config = load_config(config_path)
             with (
                 patch(
-                    "inky_bird_frame.controller.lookup_us_zip",
+                    "inky_bird_frame.controller.lookup_postal_code",
                     side_effect=DataSourceError("ZIP service unavailable"),
                 ),
                 patch("inky_bird_frame.controller.fetch_inaturalist_birds") as inaturalist,
@@ -1253,7 +1253,7 @@ class DiscoveryProviderTests(unittest.TestCase):
             config = load_config(config_path)
             with (
                 patch(
-                    "inky_bird_frame.controller.lookup_us_zip",
+                    "inky_bird_frame.controller.lookup_postal_code",
                     return_value=ZipLocation("12345", "Exampleville", "XY", 1.0, 2.0),
                 ),
                 patch(
@@ -1294,7 +1294,7 @@ class DiscoveryProviderTests(unittest.TestCase):
             with (
                 patch.dict("os.environ", {"TEST_EBIRD_KEY": "secret"}),
                 patch(
-                    "inky_bird_frame.controller.lookup_us_zip",
+                    "inky_bird_frame.controller.lookup_postal_code",
                     return_value=ZipLocation("12345", "Exampleville", "XY", 1.0, 2.0),
                 ),
                 patch(
@@ -1322,7 +1322,7 @@ class DiscoveryProviderTests(unittest.TestCase):
             )
             config = load_config(config_path)
             with (
-                patch("inky_bird_frame.controller.lookup_us_zip") as lookup,
+                patch("inky_bird_frame.controller.lookup_postal_code") as lookup,
                 self.assertRaisesRegex(ValueError, "up to 30 days"),
             ):
                 discover_species(config, window=ObservationWindow.LAST_YEAR)
@@ -1344,7 +1344,7 @@ class DiscoveryProviderTests(unittest.TestCase):
             config = load_config(config_path)
             with (
                 patch(
-                    "inky_bird_frame.controller.lookup_us_zip",
+                    "inky_bird_frame.controller.lookup_postal_code",
                     return_value=ZipLocation("12345", "Exampleville", "XY", 1.0, 2.0),
                 ),
                 patch(
@@ -1380,7 +1380,7 @@ class DiscoveryProviderTests(unittest.TestCase):
             config = load_config(config_path)
             with (
                 patch(
-                    "inky_bird_frame.controller.lookup_us_zip",
+                    "inky_bird_frame.controller.lookup_postal_code",
                     return_value=ZipLocation("12345", "Exampleville", "XY", 1.0, 2.0),
                 ),
                 patch(

@@ -4,6 +4,7 @@
 # Legacy singular source values remain accepted for compatibility. See docs/discovery.md.
 sources = ["inaturalist"]
 # This location is used only to discover species. It is never rendered on a plate.
+# Accepts a five digit US ZIP code or a Canadian postal code (e.g. "M6E 1G7").
 zip_code = "12345"
 # Eight kilometers is approximately five miles: local enough to feel relevant while
 # usually covering enough observations for variety. Increase it in sparsely observed areas.
@@ -73,6 +74,11 @@ rotation_mode = "shuffle_bag"
 # When BirdWeather is configured, show the newest station detection once before resuming
 # rotation. Disable this to make every display update follow rotation_mode exclusively.
 prioritize_latest_detection = true
+# Display hardware driver. "inky" (default) targets the Pimoroni Inky Impression 13.3"
+# (PIM774). "good_display" targets a Good Display GDEH133E01 13.3" E Ink Spectra 6 panel on
+# their "EPD and HAT Board", using the [good_display] Python extra instead of [inky]. See
+# docs/good-display.md for hardware notes and open risks before relying on this driver.
+driver = "inky"
 
 [public_catalog]
 # The trusted controller opens and owner-merges catalog-only PRs in this repository.
